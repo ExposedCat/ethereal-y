@@ -21,12 +21,7 @@ async function captchaClick(ctx) {
 				chatId: ctx.chat.id,
 				userId: ctx.from.id,
 			});
-			await Group.findOneAndUpdate({
-				groupId: ctx.chat.id,
-				$addToSet: {
-					users: userId,
-				},
-			});
+			await Group.addUser(ctx.chat.id, ctx.from.id);
 		} catch {
 			// Unrestrict unrestricted (owner, unrestricted by admins)
 		}

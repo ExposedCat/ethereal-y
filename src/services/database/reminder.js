@@ -1,4 +1,5 @@
 import cron from "node-schedule";
+import { getDatabase } from "../../config/database.js";
 import { Errors } from "../../entities/errors.js";
 import { User } from "../../entities/user.js";
 import { buttons } from "../../static/buttons.js";
@@ -6,19 +7,153 @@ import { texts } from "../../static/texts.js";
 import { bot } from "../bot.js";
 import { formDate } from "../handlers/text/reminder.js";
 
-function getOneReminder(Reminder, reminderId) {
-	return Reminder.findOne({
-		reminderId,
+function mapReminderRow(Reminder, row, subscribers) {
+	return new Reminder({
+		reminderId: row.reminder_id,
+		notification: row.notification,
+		date: row.date,
+		subscribers,
+		chatId: row.chat_id,
 	});
 }
 
-function updateReminderData(Reminder, updates) {
-	return Reminder.updateOne(
-		{
-			reminderId: this.reminderId,
-		},
-		updates,
+function loadSubscribers(db, reminderId) {
+	return db
+		.prepare("SELECT user_id FROM reminder_subscribers WHERE reminder_id = ?")
+		.all(reminderId)
+		.map((row) => row.user_id);
+}
+
+async function getOneReminder(Reminder, reminderId) {
+	const db = getDatabase();
+	const numericId = Number(reminderId);
+	const row = db
+		.prepare(
+			"SELECT reminder_id, notification, date, chat_id FROM reminders WHERE reminder_id = ?",
+		)
+		.get(numericId);
+
+	return row
+		? mapReminderRow(Reminder, row, loadSubscribers(db, numericId))
+		: null;
+}
+
+async function createReminderRecord(
+	Reminder,
+	{ reminderId, notification, date, subscribers = [], chatId },
+) {
+	const db = getDatabase();
+	const numericReminderId = Number(reminderId);
+	const numericChatId = Number(chatId);
+	const uniqueSubscribers = [...new Set(subscribers.map(Number))];
+
+	db.exec("BEGIN");
+	try {
+		db.prepare(
+			`INSERT INTO reminders (reminder_id, notification, date, chat_id)
+			VALUES (?, ?, ?, ?)`,
+		).run(numericReminderId, notification, date, numericChatId);
+		const insertSub = db.prepare(
+			`INSERT OR IGNORE INTO reminder_subscribers (reminder_id, user_id)
+			VALUES (?, ?)`,
+		);
+		for (const uid of uniqueSubscribers) {
+			insertSub.run(numericReminderId, uid);
+		}
+		db.exec("COMMIT");
+	} catch (error) {
+		db.exec("ROLLBACK");
+		throw error;
+	}
+
+	return new Reminder({
+		reminderId: numericReminderId,
+		notification,
+		date,
+		subscribers: uniqueSubscribers,
+		chatId: numericChatId,
+	});
+}
+
+async function findAllReminders(Reminder) {
+	const db = getDatabase();
+	const rows = db
+		.prepare("SELECT reminder_id, notification, date, chat_id FROM reminders")
+		.all();
+	const subRows = db
+		.prepare("SELECT reminder_id, user_id FROM reminder_subscribers")
+		.all();
+	const subsByReminder = new Map();
+	for (const { reminder_id: rid, user_id: uid } of subRows) {
+		let list = subsByReminder.get(rid);
+		if (!list) {
+			list = [];
+			subsByReminder.set(rid, list);
+		}
+		list.push(uid);
+	}
+	return rows.map((row) =>
+		mapReminderRow(Reminder, row, subsByReminder.get(row.reminder_id) ?? []),
 	);
+}
+
+async function deleteReminder({ reminderId }) {
+	const db = getDatabase();
+	const result = db
+		.prepare("DELETE FROM reminders WHERE reminder_id = ?")
+		.run(Number(reminderId));
+	return { deletedCount: Number(result.changes) };
+}
+
+async function updateReminderData(_Reminder, updates) {
+	const db = getDatabase();
+	const fields = [];
+	const values = [];
+
+	if (updates.notification !== undefined) {
+		fields.push("notification = ?");
+		values.push(updates.notification);
+		this.notification = updates.notification;
+	}
+	if (updates.date !== undefined) {
+		fields.push("date = ?");
+		values.push(updates.date);
+		this.date = updates.date;
+	}
+	if (updates.chatId !== undefined) {
+		fields.push("chat_id = ?");
+		values.push(Number(updates.chatId));
+		this.chatId = Number(updates.chatId);
+	}
+
+	if (fields.length) {
+		values.push(this.reminderId);
+		db.prepare(
+			`UPDATE reminders SET ${fields.join(", ")} WHERE reminder_id = ?`,
+		).run(...values);
+	}
+
+	if (Array.isArray(updates.subscribers)) {
+		const uniqueSubscribers = [...new Set(updates.subscribers.map(Number))];
+		db.exec("BEGIN");
+		try {
+			db.prepare("DELETE FROM reminder_subscribers WHERE reminder_id = ?").run(
+				this.reminderId,
+			);
+			const insertSub = db.prepare(
+				`INSERT OR IGNORE INTO reminder_subscribers (reminder_id, user_id)
+				VALUES (?, ?)`,
+			);
+			for (const uid of uniqueSubscribers) {
+				insertSub.run(this.reminderId, uid);
+			}
+			db.exec("COMMIT");
+		} catch (error) {
+			db.exec("ROLLBACK");
+			throw error;
+		}
+		this.subscribers = uniqueSubscribers;
+	}
 }
 
 async function sendReminder(Reminder) {
@@ -131,34 +266,34 @@ async function createReminder(
 	};
 }
 
-async function updateSubscriber(Reminder, userId, state) {
-	const method = state ? "$addToSet" : "$pull";
-	await Reminder.updateOne(
-		{
-			reminderId: this.reminderId,
-		},
-		{
-			[method]: {
-				subscribers: userId,
-			},
-		},
-	);
-	const filter = {
-		$match: {
-			reminderId: this.reminderId,
-		},
-	};
-	const calculation = {
-		$project: {
-			number: {
-				$size: "$subscribers",
-			},
-		},
-	};
-	const [stats] = await Reminder.aggregate([filter, calculation]);
+async function updateSubscriber(_Reminder, userId, state) {
+	const db = getDatabase();
+	const numericUserId = Number(userId);
+
+	if (state) {
+		db.prepare(
+			`INSERT OR IGNORE INTO reminder_subscribers (reminder_id, user_id)
+			VALUES (?, ?)`,
+		).run(this.reminderId, numericUserId);
+		if (!this.subscribers.includes(numericUserId)) {
+			this.subscribers.push(numericUserId);
+		}
+	} else {
+		db.prepare(
+			"DELETE FROM reminder_subscribers WHERE reminder_id = ? AND user_id = ?",
+		).run(this.reminderId, numericUserId);
+		this.subscribers = this.subscribers.filter((id) => id !== numericUserId);
+	}
+
+	const row = db
+		.prepare(
+			"SELECT COUNT(*) AS count FROM reminder_subscribers WHERE reminder_id = ?",
+		)
+		.get(this.reminderId);
+
 	return {
 		error: false,
-		data: stats.number,
+		data: Number(row.count),
 	};
 }
 
@@ -177,6 +312,9 @@ async function scheduleAllReminders(Reminder) {
 
 export {
 	createReminder,
+	createReminderRecord,
+	deleteReminder,
+	findAllReminders,
 	getOneReminder,
 	scheduleAllReminders,
 	scheduleReminder,

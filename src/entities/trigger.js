@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import {
 	createNew,
 	getForGroup,
@@ -7,36 +6,25 @@ import {
 	triggerResponse,
 } from "../services/database/trigger.js";
 
-const { Schema, model } = mongoose;
+class Trigger {
+	constructor({
+		id,
+		groupId,
+		originalMessageId,
+		keyword,
+		deleteTrigger,
+		caseSensitive,
+		regexTrigger,
+	}) {
+		this.id = id;
+		this.groupId = groupId;
+		this.originalMessageId = originalMessageId;
+		this.keyword = keyword;
+		this.deleteTrigger = Boolean(deleteTrigger);
+		this.caseSensitive = Boolean(caseSensitive);
+		this.regexTrigger = Boolean(regexTrigger);
+	}
 
-const TriggerSchema = new Schema({
-	groupId: {
-		type: Number,
-		required: true,
-	},
-	originalMessageId: {
-		type: Number,
-	},
-	keyword: {
-		type: String,
-		required: true,
-	},
-	deleteTrigger: {
-		type: Boolean,
-		required: true,
-		default: false,
-	},
-	caseSensitive: {
-		type: Boolean,
-		required: true,
-	},
-	regexTrigger: {
-		type: Boolean,
-		required: true,
-	},
-});
-
-class TriggerClass {
 	static createNew(
 		groupId,
 		keyword,
@@ -53,21 +41,22 @@ class TriggerClass {
 			regexTrigger,
 		);
 	}
+
 	static removeOne(groupId, keyword) {
 		return removeOne(Trigger, groupId, keyword);
 	}
+
 	static getForGroup(groupId) {
 		return getForGroup(Trigger, groupId);
 	}
+
 	static triggerResponse(groupId, text) {
 		return triggerResponse(Trigger, groupId, text);
 	}
+
 	send(replyMessageId) {
 		return sendTriggerMessage.bind(this)(replyMessageId);
 	}
 }
-
-TriggerSchema.loadClass(TriggerClass);
-const Trigger = model("Trigger", TriggerSchema);
 
 export { Trigger };

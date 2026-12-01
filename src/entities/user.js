@@ -1,41 +1,27 @@
-import mongoose from "mongoose";
 import {
 	getOneUser,
 	getUserNames,
 	updateUserData,
 } from "../services/database/user.js";
 
-const { Schema, model } = mongoose;
+class User {
+	constructor({ userId, name, fullRights }) {
+		this.userId = userId;
+		this.name = name;
+		this.fullRights = Boolean(fullRights);
+	}
 
-const UserSchema = new Schema({
-	userId: {
-		type: Number,
-		unique: true,
-		required: true,
-	},
-	name: {
-		type: String,
-		required: true,
-	},
-	fullRights: {
-		type: Boolean,
-		required: true,
-	},
-});
-
-class UserClass {
 	static getOne(userId, name) {
 		return getOneUser(User, userId, name);
 	}
+
 	static getNames(userIds) {
 		return getUserNames(User, userIds);
 	}
+
 	updateData(updates) {
 		return updateUserData.bind(this)(User, updates);
 	}
 }
-
-UserSchema.loadClass(UserClass);
-const User = model("User", UserSchema);
 
 export { User };

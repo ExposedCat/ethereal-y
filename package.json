@@ -4,7 +4,8 @@
 	"description": "Telegram bot",
 	"main": "src/app.js",
 	"scripts": {
-		"start": "clear && node src/app.js"
+		"start": "clear && node --no-warnings=ExperimentalWarning src/app.js",
+		"test": "node --no-warnings=ExperimentalWarning --test"
 	},
 	"keywords": [
 		"bot",
@@ -16,7 +17,6 @@
 	"dependencies": {
 		"@biomejs/biome": "^2.4.10",
 		"axios": "^0.26.0",
-		"mongoose": "^6.0.8",
 		"node-schedule": "^2.1.0",
 		"sharp": "^0.30.1",
 		"super-regex": "^0.2.0",
