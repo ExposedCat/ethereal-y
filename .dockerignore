@@ -3,7 +3,7 @@ npm-debug.log
 .git
 .gitignore
 .env
-data
+/data
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
