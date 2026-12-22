@@ -5,6 +5,7 @@ import { User } from "../../entities/user.js";
 import { buttons } from "../../static/buttons.js";
 import { texts } from "../../static/texts.js";
 import { bot } from "../bot.js";
+import { threadExtra } from "../extensions/context.js";
 import { formDate } from "../handlers/text/reminder.js";
 
 function mapReminderRow(Reminder, row, subscribers) {
@@ -14,6 +15,7 @@ function mapReminderRow(Reminder, row, subscribers) {
 		date: row.date,
 		subscribers,
 		chatId: row.chat_id,
+		messageThreadId: row.message_thread_id ?? null,
 	});
 }
 
@@ -29,7 +31,7 @@ async function getOneReminder(Reminder, reminderId) {
 	const numericId = Number(reminderId);
 	const row = db
 		.prepare(
-			"SELECT reminder_id, notification, date, chat_id FROM reminders WHERE reminder_id = ?",
+			"SELECT reminder_id, notification, date, chat_id, message_thread_id FROM reminders WHERE reminder_id = ?",
 		)
 		.get(numericId);
 
@@ -40,19 +42,36 @@ async function getOneReminder(Reminder, reminderId) {
 
 async function createReminderRecord(
 	Reminder,
-	{ reminderId, notification, date, subscribers = [], chatId },
+	{
+		reminderId,
+		notification,
+		date,
+		subscribers = [],
+		chatId,
+		messageThreadId = null,
+	},
 ) {
 	const db = getDatabase();
 	const numericReminderId = Number(reminderId);
 	const numericChatId = Number(chatId);
+	const numericThreadId =
+		messageThreadId === null || messageThreadId === undefined
+			? null
+			: Number(messageThreadId);
 	const uniqueSubscribers = [...new Set(subscribers.map(Number))];
 
 	db.exec("BEGIN");
 	try {
 		db.prepare(
-			`INSERT INTO reminders (reminder_id, notification, date, chat_id)
-			VALUES (?, ?, ?, ?)`,
-		).run(numericReminderId, notification, date, numericChatId);
+			`INSERT INTO reminders (reminder_id, notification, date, chat_id, message_thread_id)
+			VALUES (?, ?, ?, ?, ?)`,
+		).run(
+			numericReminderId,
+			notification,
+			date,
+			numericChatId,
+			numericThreadId,
+		);
 		const insertSub = db.prepare(
 			`INSERT OR IGNORE INTO reminder_subscribers (reminder_id, user_id)
 			VALUES (?, ?)`,
@@ -72,13 +91,16 @@ async function createReminderRecord(
 		date,
 		subscribers: uniqueSubscribers,
 		chatId: numericChatId,
+		messageThreadId: numericThreadId,
 	});
 }
 
 async function findAllReminders(Reminder) {
 	const db = getDatabase();
 	const rows = db
-		.prepare("SELECT reminder_id, notification, date, chat_id FROM reminders")
+		.prepare(
+			"SELECT reminder_id, notification, date, chat_id, message_thread_id FROM reminders",
+		)
 		.all();
 	const subRows = db
 		.prepare("SELECT reminder_id, user_id FROM reminder_subscribers")
@@ -125,6 +147,13 @@ async function updateReminderData(_Reminder, updates) {
 		values.push(Number(updates.chatId));
 		this.chatId = Number(updates.chatId);
 	}
+	if (updates.messageThreadId !== undefined) {
+		const numericThreadId =
+			updates.messageThreadId === null ? null : Number(updates.messageThreadId);
+		fields.push("message_thread_id = ?");
+		values.push(numericThreadId);
+		this.messageThreadId = numericThreadId;
+	}
 
 	if (fields.length) {
 		values.push(this.reminderId);
@@ -165,6 +194,7 @@ async function sendReminder(Reminder) {
 	}
 	let success = true;
 	try {
+		const extra = threadExtra(this.messageThreadId);
 		const keyboard = buttons.reminderSubscription(
 			this.reminderId,
 			this.subscribers.length,
@@ -172,7 +202,10 @@ async function sendReminder(Reminder) {
 		await bot.telegram.sendMessage(
 			this.chatId,
 			texts.other.notification(this.notification),
-			keyboard,
+			{
+				...extra,
+				...keyboard,
+			},
 		);
 		const subscribers = await User.getNames(this.subscribers);
 		const template = ({ userId, name }) =>
@@ -186,6 +219,7 @@ async function sendReminder(Reminder) {
 				.join(", ");
 
 			await bot.telegram.sendMessage(this.chatId, usernames, {
+				...extra,
 				parse_mode: "HTML",
 			});
 		}
@@ -217,7 +251,16 @@ async function scheduleReminder(Reminder, isDateTime) {
 }
 
 async function createReminder(
-	{ Reminder, chatId, userId, messageId, date, time, notification },
+	{
+		Reminder,
+		chatId,
+		userId,
+		messageId,
+		messageThreadId = null,
+		date,
+		time,
+		notification,
+	},
 	isDateTime,
 ) {
 	let stringDate;
@@ -232,6 +275,7 @@ async function createReminder(
 	}
 	const newReminder = await Reminder.create({
 		chatId,
+		messageThreadId,
 		notification,
 		subscribers: [userId],
 		date: stringDate,

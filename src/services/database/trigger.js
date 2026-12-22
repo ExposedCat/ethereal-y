@@ -1,6 +1,7 @@
 import { firstMatch } from "super-regex";
 import { getDatabase } from "../../config/database.js";
 import { bot } from "../bot.js";
+import { threadExtra } from "../extensions/context.js";
 
 function mapTriggerRow(Trigger, row) {
 	return new Trigger({
@@ -115,13 +116,14 @@ async function triggerResponse(Trigger, groupId, text) {
 	};
 }
 
-async function sendTriggerMessage(replyMessageId) {
+async function sendTriggerMessage(replyMessageId, messageThreadId) {
 	try {
 		await bot.telegram.copyMessage(
 			this.groupId,
 			this.groupId,
 			this.originalMessageId,
 			{
+				...threadExtra(messageThreadId),
 				reply_to_message_id: replyMessageId,
 				allow_sending_without_reply: true,
 			},

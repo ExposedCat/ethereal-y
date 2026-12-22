@@ -54,8 +54,8 @@ class Trigger {
 		return triggerResponse(Trigger, groupId, text);
 	}
 
-	send(replyMessageId) {
-		return sendTriggerMessage.bind(this)(replyMessageId);
+	send(replyMessageId, messageThreadId) {
+		return sendTriggerMessage.bind(this)(replyMessageId, messageThreadId);
 	}
 }
 

@@ -1,6 +1,10 @@
 import { creatorId } from "../../config/manifest.js";
 import { Errors } from "../../entities/errors.js";
 import {
+	getReplyToMessage,
+	threadExtra,
+} from "../../services/extensions/context.js";
+import {
 	addTrigger,
 	getTriggers,
 	isValidRegexTrigger,
@@ -44,7 +48,7 @@ async function addTriggerCommand(ctx) {
 		await ctx.text(texts.errors.notEnoughUserRights);
 		return;
 	}
-	const originalMessageId = ctx.message.reply_to_message?.message_id;
+	const originalMessageId = getReplyToMessage(ctx)?.message_id;
 	if (!originalMessageId) {
 		return await ctx.text(texts.errors.noReply);
 	}
@@ -115,7 +119,13 @@ async function getTriggersCommand(ctx) {
 	}
 }
 
-async function processTrigger(chatId, text, replyMessageId, api) {
+async function processTrigger(
+	chatId,
+	text,
+	replyMessageId,
+	api,
+	messageThreadId,
+) {
 	const { error, data: trigger } = await triggerResponse(chatId, text);
 	if (error) {
 		return false;
@@ -123,11 +133,12 @@ async function processTrigger(chatId, text, replyMessageId, api) {
 	if (trigger.deleteTrigger) {
 		await api.deleteMessage(chatId, replyMessageId);
 	} else {
-		const shouldRemove = await trigger.send(replyMessageId);
+		const shouldRemove = await trigger.send(replyMessageId, messageThreadId);
 		if (shouldRemove) {
 			await api.sendMessage(
 				chatId,
 				`Original trigger response message was deleted, so trigger "${trigger.keyword}" is deleted now`,
+				threadExtra(messageThreadId),
 			);
 			await removeOneTrigger(chatId, trigger.keyword);
 		}

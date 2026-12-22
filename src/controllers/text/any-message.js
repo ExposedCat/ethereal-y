@@ -1,4 +1,5 @@
 import { Group } from "../../entities/group.js";
+import { getMessageThreadId } from "../../services/extensions/context.js";
 import { texts } from "../../static/texts.js";
 import { processTrigger } from "./triggers.js";
 
@@ -10,6 +11,7 @@ function doProcessTrigger(ctx, isGroup) {
 			ctx.message.text,
 			ctx.message.message_id,
 			ctx.telegram,
+			getMessageThreadId(ctx),
 		)
 	);
 }

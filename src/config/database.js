@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS reminders (
 	reminder_id INTEGER PRIMARY KEY,
 	notification TEXT NOT NULL,
 	date TEXT NOT NULL,
-	chat_id INTEGER NOT NULL
+	chat_id INTEGER NOT NULL,
+	message_thread_id INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS reminder_subscribers (
@@ -77,6 +78,10 @@ async function connectToDatabase(name = "ethereal-db", customPath) {
 	db.exec("PRAGMA foreign_keys = ON;");
 	db.exec("PRAGMA busy_timeout = 5000;");
 	db.exec(SCHEMA_SQL);
+	const reminderColumns = db.prepare("PRAGMA table_info(reminders)").all();
+	if (!reminderColumns.some((column) => column.name === "message_thread_id")) {
+		db.exec("ALTER TABLE reminders ADD COLUMN message_thread_id INTEGER");
+	}
 	database = db;
 	return db;
 }

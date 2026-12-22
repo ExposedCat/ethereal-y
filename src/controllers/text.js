@@ -3,6 +3,7 @@ import { creatorId } from "../config/manifest.js";
 import { Errors } from "../entities/errors.js";
 import { Group } from "../entities/group.js";
 import { User } from "../entities/user.js";
+import { getReplyToMessage } from "../services/extensions/context.js";
 import { action } from "../services/handlers/text/action.js";
 import { anonymousMessage } from "../services/handlers/text/anonymous-message.js";
 import { getGroupIds } from "../services/handlers/text/broadcast.js";
@@ -33,7 +34,7 @@ async function actionCommand(ctx) {
 }
 
 async function regexReplaceCommand(ctx) {
-	const reply = ctx.message.reply_to_message;
+	const reply = getReplyToMessage(ctx);
 	if (!reply) {
 		await ctx.text(texts.errors.noReply);
 		return;
@@ -60,7 +61,7 @@ async function broadcastCommand(ctx) {
 	if (!ctx.user.fullRights) {
 		return await ctx.text(texts.errors.notEnoughUserRights);
 	}
-	const originalMessageId = ctx.message.reply_to_message?.message_id;
+	const originalMessageId = getReplyToMessage(ctx)?.message_id;
 	if (!originalMessageId) {
 		return await ctx.text(texts.errors.noReply);
 	}
@@ -109,7 +110,7 @@ async function mentionEveryoneCommand(ctx) {
 	const users = await User.getNames(userIds);
 
 	const sendPack = (userPack) =>
-		ctx.reply(
+		ctx.text(
 			userPack
 				.map(
 					(user) => `<a href="tg://user?id=${user.userId}">@${user.name}</a>`,
@@ -117,7 +118,6 @@ async function mentionEveryoneCommand(ctx) {
 				.join(" "),
 			{
 				reply_to_message_id: ctx.message.message_id,
-				parse_mode: "HTML",
 			},
 		);
 

@@ -3,14 +3,7 @@ import { User } from "../../entities/user.js";
 import { sendTextMessage } from "../../services/extensions/context.js";
 
 async function extendContext(ctx, next) {
-	ctx.text = (text, extra = {}) =>
-		sendTextMessage(
-			ctx,
-			text,
-			Object.assign(extra, {
-				parse_mode: "HTML",
-			}),
-		);
+	ctx.text = (text, extra = {}) => sendTextMessage(ctx, text, extra);
 	await next();
 }
 

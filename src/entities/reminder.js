@@ -12,12 +12,20 @@ import {
 } from "../services/database/reminder.js";
 
 class Reminder {
-	constructor({ reminderId, notification, date, subscribers, chatId }) {
+	constructor({
+		reminderId,
+		notification,
+		date,
+		subscribers,
+		chatId,
+		messageThreadId = null,
+	}) {
 		this.reminderId = reminderId;
 		this.notification = notification;
 		this.date = date;
 		this.subscribers = subscribers;
 		this.chatId = chatId;
+		this.messageThreadId = messageThreadId ?? null;
 	}
 
 	static getOne(reminderId) {

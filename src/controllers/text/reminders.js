@@ -1,5 +1,6 @@
 import { Errors } from "../../entities/errors.js";
 import { Reminder } from "../../entities/reminder.js";
+import { getMessageThreadId } from "../../services/extensions/context.js";
 import { buttons } from "../../static/buttons.js";
 import { texts } from "../../static/texts.js";
 
@@ -13,6 +14,7 @@ async function createNotification(ctx, commandData, isDateTime) {
 		userId: ctx.from.id,
 		chatId: ctx.chat.id,
 		messageId: ctx.message.message_id,
+		messageThreadId: getMessageThreadId(ctx),
 	};
 	const { data } = await Reminder.createNew(reminderData, isDateTime);
 	if (data === Errors.invalidDate) {

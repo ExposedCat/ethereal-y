@@ -1,24 +1,33 @@
 import { Errors } from "../../entities/errors.js";
 import { Poll } from "../../entities/poll.js";
+import {
+	getMessageThreadId,
+	getReplyToMessage,
+	threadExtra,
+} from "../../services/extensions/context.js";
 import { processPollVote } from "../../services/handlers/polls/process-vote.js";
 import { restrictParticipant } from "../../services/restrict.js";
 import { buttons } from "../../static/buttons.js";
 import { texts } from "../../static/texts.js";
 
 async function voteForBanCommand(ctx) {
-	if (!ctx.message.reply_to_message) {
+	const reply = getReplyToMessage(ctx);
+	if (!reply) {
 		await ctx.text(texts.errors.noReply);
 		return;
 	}
 	const ban = ctx.message.text.split("/vote")[1] === "ban";
-	const target = ctx.message.reply_to_message.from;
+	const target = reply.from;
 	try {
 		const text = texts.other.voteBan(target.first_name, ban);
 		const { poll, message_id } = await ctx.telegram.sendPoll(
 			ctx.chat.id,
 			text,
 			buttons.voteBan,
-			{ is_anonymous: false },
+			{
+				...threadExtra(getMessageThreadId(ctx)),
+				is_anonymous: false,
+			},
 		);
 		await Poll.create({
 			ban,
@@ -50,7 +59,7 @@ async function handleVote(ctx) {
 }
 
 async function restrictCommand(ctx, method) {
-	const targetUserId = ctx.message.reply_to_message?.from?.id;
+	const targetUserId = getReplyToMessage(ctx)?.from?.id;
 	if (!targetUserId) {
 		return await ctx.text(texts.errors.noReply);
 	}
