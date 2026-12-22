@@ -13,6 +13,18 @@
 `{Reply}` - Requires reply message.
 `{Photo}` - Command must be specified as photo caption (photo must be non-compressed).
 
+### Mentions & Tag Groups
+
+Mention all active chat members or custom tag groups.
+
+```
+@all
+/groups
+/add_group [name] [@user1 @user2 ...]
+/del_group [name]
+@[name]
+```
+
 ### Roleplay
 
 Sends roleplay message with specified action.

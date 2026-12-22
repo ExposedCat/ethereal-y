@@ -1,26 +1,39 @@
 {
-	"name": "telegram-bot",
-	"version": "1.10-beta",
-	"description": "Telegram bot",
-	"main": "src/app.js",
+	"name": "ethereal-y",
+	"version": "2.0.0",
+	"description": "Telegram group utility bot built with grammY",
+	"type": "module",
+	"main": "src/app.ts",
+	"engines": {
+		"node": ">=22.18.0"
+	},
 	"scripts": {
-		"start": "clear && node --no-warnings=ExperimentalWarning src/app.js",
-		"test": "node --no-warnings=ExperimentalWarning --test"
+		"start": "node --no-warnings=ExperimentalWarning src/app.ts",
+		"dev": "node --watch --no-warnings=ExperimentalWarning src/app.ts",
+		"test": "node --no-warnings=ExperimentalWarning --test test/*.test.ts",
+		"typecheck": "tsc --noEmit",
+		"check": "biome check .",
+		"verify": "npm run typecheck && npm run check && npm test"
 	},
 	"keywords": [
+		"telegram",
 		"bot",
-		"chat",
-		"telegram"
+		"grammy"
 	],
 	"author": "ExposedCat",
 	"license": "GPL-3.0-or-later",
 	"dependencies": {
-		"@biomejs/biome": "^2.4.10",
-		"axios": "^0.26.0",
-		"node-schedule": "^2.1.0",
-		"sharp": "^0.30.1",
-		"super-regex": "^0.2.0",
-		"telegraf": "^3.39.0"
+		"@grammyjs/auto-retry": "^2.0.2",
+		"@grammyjs/runner": "^2.0.3",
+		"grammy": "^1.48.0",
+		"node-schedule": "^2.1.2",
+		"sharp": "^0.35.6",
+		"super-regex": "^1.1.0"
 	},
-	"type": "module"
+	"devDependencies": {
+		"@biomejs/biome": "^2.4.10",
+		"@types/node": "^22.15.0",
+		"@types/node-schedule": "^2.1.8",
+		"typescript": "^5.8.3"
+	}
 }

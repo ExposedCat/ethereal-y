@@ -10,4 +10,4 @@ COPY media ./media
 
 RUN mkdir -p /data
 
-CMD ["node", "--no-warnings=ExperimentalWarning", "src/app.js"]
+CMD ["node", "--no-warnings=ExperimentalWarning", "src/app.ts"]
